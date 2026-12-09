@@ -174,6 +174,20 @@ Vantagem atual / preço à vista|Current advantage / upfront price
 Taxa de equilíbrio mensal|Monthly break-even rate
 Taxa de equilíbrio anual|Annual break-even rate
 Não disponível|Unavailable
+Preferências regionais|Regional preferences
+Aplicativo|App
+Privacidade e dados|Privacy and data
+Instalar aplicativo|Install app
+Abra no Safari e toque em Compartilhar.|Open in Safari and tap Share.
+Selecione Adicionar à Tela de Início.|Select Add to Home Screen.
+Confirme em Adicionar.|Confirm by tapping Add.
+Abra o menu do navegador e procure Instalar aplicativo ou Adicionar à tela inicial. Se não estiver disponível, tente Chrome ou Edge.|Open the browser menu and look for Install app or Add to Home Screen. If unavailable, try Chrome or Edge.
+Os resultados apresentados pelo Simvyo são apenas simulações de caráter informativo e não constituem recomendações financeiras. Consulte seu banco ou instituição financeira para confirmar taxas, condições e valores antes de tomar decisões.|Simvyo results are simulations for informational purposes only and do not constitute financial advice. Consult your bank or financial institution to confirm rates, terms and amounts before making decisions.
+Não foi possível ler ou salvar todos os dados locais. Verifique o armazenamento do navegador.|Some local data could not be read or saved. Check browser storage.
+Apagar dados locais|Delete local data
+Apagar histórico, favoritos e cache de IPCA?|Delete history, favorites and cached IPCA?
+Taxa indeterminada|Indeterminate rate
+Sem capital, aportes e meta, qualquer taxa produz o mesmo resultado.|Without capital, contributions or a target, any rate produces the same result.
 Meta não atingível|Goal not achievable
 Meta não atingível nas condições informadas.|Goal not achievable under the entered conditions.
 Evolução dos valores|Values over time
@@ -229,7 +243,10 @@ Parcelas iguais, primeira em um mês. Compara valores presentes, sem taxas adici
 Estimativa simplificada em valores atuais. Não garante sustentabilidade nem considera impostos.|Simplified estimate in current values. Does not guarantee sustainability or account for taxes.
 Inflação anual constante informada manualmente.|Constant annual inflation entered manually.`;
 const dictionary = Object.fromEntries(pairs.split('\n').map(row=>row.split('|')));
-let language='pt';try{if(localStorage.getItem('fc-language')==='en')language='en'}catch{}
+Object.assign(dictionary,{"Resultado fora do limite de precisão monetária. Reduza os valores, a taxa ou o prazo.": "Result exceeds the monetary precision limit. Reduce the amounts, rate or term.", "Parcelas e saldos arredondados na unidade mínima da moeda; a última parcela pode variar.": "Payments and balances are rounded to the currency’s smallest unit; the last payment may vary.", "Imposto simplificado sobre o rendimento mensal positivo; não simula IR regressivo, IOF nem taxas específicas.": "Simplified tax on positive monthly returns; does not model regressive income tax, IOF or specific fees."});
+const supported=globalThis.fcLocale?.languages||['pt','en','es','fr','de','it','ar','hi','zh','ja','ko','ru'];
+let language=globalThis.fcLocale?.detected.language||'pt';
+try{const v=localStorage.getItem('fc-language');if(supported.includes(v))language=v;else if(globalThis.fcLocale)localStorage.setItem('fc-language',language)}catch{globalThis.fcStorage?.report()}
 const patterns=[
 [/^([\d.,]+) anos e (\d+) meses$/,(_,a,b)=>a+' years and '+b+' months'],
 [/^([\d.,]+) anos$/,(_,a)=>a+' years'],
@@ -246,10 +263,25 @@ const patterns=[
 [/^Todas as (\d+) parcelas$/,(_,n)=>'All '+n+' installments'],
 [/^IPCA (.+) \(último valor salvo\)$/,(_,v)=>'IPCA '+v+' (last saved value)']
 ];
-function translate(text){if(language!=='en')return text;const key=text.trim();let out=dictionary[key];if(!out){for(const [re,fn] of patterns){if(re.test(key)){out=key.replace(re,fn);break}}}if(!out&&key.endsWith(' Simulação ilustrativa, não recomendação financeira.')){const note=key.slice(0,-' Simulação ilustrativa, não recomendação financeira.'.length);out=(dictionary[note]||note)+' '+dictionary['Simulação ilustrativa, não recomendação financeira.']}return out?text.replace(key,()=>out):text;}
-globalThis.fcI18n={translate,language,dictionary,setLanguage(value){try{localStorage.setItem('fc-language',value==='en'?'en':'pt')}catch{}location.reload()}};
-document.documentElement.lang=language==='en'?'en':'pt-BR';
-if(language==='en')document.title='FinCalc — Financial calculator';
+Object.assign(dictionary,{'A moeda não converte valores.':'Currency selection does not convert amounts.','Informe a hipótese de inflação anual.':'Enter an annual inflation assumption.'});
+function regionalText(text){const c=globalThis.fcRegional;if(!c)return text;if(c.currency!=='BRL'){text=text.replace(/R\$/g,c.currency).replace(/Reais \(/g,language==='en'?'Currency (':'Moeda (').replace(/reais de hoje/g,'valores de hoje').replace(/today’s reais/g,'today’s currency').replace(/Brazilian reais/g,'currency units').replace(/BRL of today/g,'today’s currency');}if(!c.brazil&&(text.includes('IPCA dos últimos 12 meses como referência')||text.includes('Brazilian IPCA over the last')))return language==='en'?'Enter an annual inflation assumption.':'Informe a hipótese de inflação anual.';return text;}
+Object.assign(dictionary,{"Simule hoje.": "Simulate today.", "Enxergue o amanhã.": "See tomorrow."});
+const active=language==='en'?dictionary:globalThis.fcWestern?.[language]||{};
+function translate(text){
+ const key=text.trim();
+ if(!globalThis.fcRegional?.brazil&&key==='IPCA dos últimos 12 meses como referência; ajuste a hipótese futura.')return language==='pt'?'Informe a hipótese de inflação anual.':active['Informe a hipótese de inflação anual.'];
+ if(language==='pt')return regionalText(text);
+ let out=active[key];
+ if(language==='ar' && /^IPCA .+% · .+$/.test(key))out=key.replace(/\(último valor salvo\)/,'(آخر قيمة محفوظة)');
+ if(!out){for(let i=0;i<patterns.length;i++){const [re,fn]=patterns[i];if(re.test(key)){const template=globalThis.fcWesternPatterns?.[language]?.[i];out=template?key.replace(re,(...args)=>template.replace(/\{(\d+)\}/g,(_,n)=>args[Number(n)])):key.replace(re,fn);break}}}
+ const suffix=' Simulação ilustrativa, não recomendação financeira.';
+ if(!out&&key.endsWith(suffix)){const note=key.slice(0,-suffix.length);out=(active[note]||note)+' '+active[suffix.trim()]}
+ return regionalText(out?text.replace(key,()=>out):text);
+}
+globalThis.fcI18n={translate,language,dictionary:active,setLanguage(value){try{localStorage.setItem('fc-language',supported.includes(value)?value:'en')}catch{globalThis.fcStorage?.report();return false}location.reload();return true}};
+document.documentElement.dir=language==='ar'?'rtl':'ltr';
+document.documentElement.lang=language==='pt'?'pt-BR':language==='zh'?'zh-Hans':language;
+if(language!=='pt')document.title=language==='en'?'Simvyo — Financial calculator':active['Simvyo — Calculadora financeira'];
 function localize(root){
  if(root.nodeType===3){const next=translate(root.nodeValue);if(next!==root.nodeValue)root.nodeValue=next;return}
  if(root.nodeType!==1)return;
@@ -258,7 +290,7 @@ function localize(root){
  for(const child of root.childNodes)localize(child);
 }
 function initialize(){
- if(language!=='en')return;
+
  localize(document.body);
  const observer=new MutationObserver(records=>{for(const record of records){if(record.type==='characterData'||record.type==='attributes')localize(record.target);else for(const node of record.addedNodes)localize(node)}});
  observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['aria-label','title','placeholder']});

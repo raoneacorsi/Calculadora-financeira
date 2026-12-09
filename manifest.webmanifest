@@ -1,0 +1,38 @@
+{
+  "id": "./",
+  "name": "Simvyo — Calculadora financeira",
+  "short_name": "Simvyo",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#090B0A",
+  "theme_color": "#090B0A",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "icon-any-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-any-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "description": "Simule hoje. Enxergue o amanhã."
+}
